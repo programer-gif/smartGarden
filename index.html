@@ -27,10 +27,21 @@ small{color:var(--mut)}
 </style>
 </head>
 <body>
-<main>
+<main id="login" style="max-width:380px;margin-top:12vh">
+  <section class="card" style="display:grid;gap:12px">
+    <h1>🌱 Masuk</h1>
+    <div class="f"><label>Email</label><input type="email" id="em" autocomplete="username"></div>
+    <div class="f"><label>Password</label><input type="password" id="pw" autocomplete="current-password"></div>
+    <button class="mode active" id="btnLogin">Masuk</button>
+    <small id="loginMsg" style="color:var(--bad)"></small>
+  </section>
+</main>
+
+<main id="app" style="display:none">
   <div class="row" style="justify-content:space-between">
     <h1>🌱 Kontrol Siram Otomatis</h1>
     <span class="chip"><span class="dot" id="dot"></span><span id="online">Offline</span></span>
+    <button id="btnLogout">Keluar</button>
   </div>
 
   <section class="card">
@@ -87,6 +98,7 @@ small{color:var(--mut)}
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>
 // ====== ISI DENGAN CONFIG FIREBASE ANDA (Project settings > Your apps > Web app) ======
 const firebaseConfig = {
@@ -115,6 +127,7 @@ function render(){
   });
 }
 
+function mulaiListener(){
 kRef.on('value', s=>{
   const k = s.val();
   if(!k){ kRef.set({mode:'sensor',manual:false,durasi:30,jadwal:'06:00,17:00',batasOn:40,batasOff:60}); return; }
@@ -138,6 +151,7 @@ setInterval(()=>{
   const ok = lastTs && (Date.now()/1000 - lastTs) < 30;
   $('dot').classList.toggle('ok', ok); $('online').textContent = ok ? 'Perangkat online' : 'Offline';
 }, 2000);
+}
 
 document.querySelectorAll('button.mode[data-m]').forEach(b=> b.onclick = ()=> kRef.update({mode:b.dataset.m}));
 $('btnOn').onclick  = ()=> kRef.update({mode:'manual', manual:true});
@@ -154,6 +168,18 @@ $('simpan').onclick = ()=>{
   }).then(()=>{ dirty=false; $('msg').textContent='Tersimpan ✓'; setTimeout(()=>$('msg').textContent='',2500); })
     .catch(e=>$('msg').textContent='Gagal: '+e.message);
 };
+
+const auth = firebase.auth();
+let berjalan = false;
+auth.onAuthStateChanged(u=>{
+  $('login').style.display = u ? 'none' : 'block';
+  $('app').style.display   = u ? 'grid' : 'none';
+  if(u && !berjalan){ berjalan = true; mulaiListener(); }
+});
+$('btnLogin').onclick = ()=> auth.signInWithEmailAndPassword($('em').value.trim(), $('pw').value)
+  .catch(e=> $('loginMsg').textContent = 'Login gagal: ' + e.code);
+$('pw').addEventListener('keydown', e=>{ if(e.key==='Enter') $('btnLogin').click(); });
+$('btnLogout').onclick = ()=> auth.signOut().then(()=>location.reload());
 </script>
 </body>
 </html>
