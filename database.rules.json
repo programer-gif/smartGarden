@@ -1,0 +1,8 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "kontrol": { ".read": true, ".write": true },
+    "status":  { ".read": true, ".write": true }
+  }
+}

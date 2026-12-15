@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kontrol Siram Otomatis</title>
+<style>
+:root{--bg:#f3f6f2;--card:#fff;--tx:#1d2b22;--mut:#6b7b70;--ac:#2f8f5b;--bad:#c0392b;--bd:#dfe7e0}
+@media(prefers-color-scheme:dark){:root{--bg:#101612;--card:#18211b;--tx:#e6efe8;--mut:#8fa196;--ac:#3fb273;--bad:#e0624f;--bd:#263329}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+main{max-width:720px;margin:0 auto;padding:16px;display:grid;gap:14px}
+h1{font-size:1.3rem;margin:4px 0}h2{font-size:1rem;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{text-align:center}.stat b{display:block;font-size:1.8rem}.stat span{color:var(--mut);font-size:.8rem}
+button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:10px 14px;border-radius:10px;cursor:pointer}
+button.on{background:var(--ac);color:#fff;border-color:var(--ac)}button.off{background:var(--bad);color:#fff;border-color:var(--bad)}
+button.mode.active{background:var(--ac);color:#fff;border-color:var(--ac)}
+input{font:inherit;padding:9px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);width:100%}
+.chip{display:inline-flex;gap:8px;align-items:center;background:var(--bg);border:1px solid var(--bd);border-radius:20px;padding:6px 12px}
+.chip button{padding:0 6px;border:0;background:none;color:var(--bad)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--bad);display:inline-block}.dot.ok{background:var(--ac)}
+label{font-size:.85rem;color:var(--mut)}.f{display:grid;gap:4px;flex:1;min-width:120px}
+.bar{height:12px;background:var(--bg);border-radius:8px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--ac);width:0;transition:width .4s}
+small{color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+  <div class="row" style="justify-content:space-between">
+    <h1>🌱 Kontrol Siram Otomatis</h1>
+    <span class="chip"><span class="dot" id="dot"></span><span id="online">Offline</span></span>
+  </div>
+
+  <section class="card">
+    <div class="grid">
+      <div class="stat"><b id="lembap">--%</b><span>Kelembapan tanah</span></div>
+      <div class="stat"><b id="pompa">--</b><span>Pompa</span></div>
+      <div class="stat"><b id="modeNow">--</b><span>Mode aktif</span></div>
+    </div>
+    <div class="bar"><i id="barFill"></i></div>
+    <small id="info"></small>
+  </section>
+
+  <section class="card">
+    <h2>Mode kerja</h2>
+    <div class="row">
+      <button class="mode" data-m="sensor">Otomatis (sensor)</button>
+      <button class="mode" data-m="jadwal">Terjadwal</button>
+      <button class="mode" data-m="manual">Manual</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Kontrol manual</h2>
+    <div class="row">
+      <button class="on" id="btnOn">💧 Siram (Nyalakan)</button>
+      <button class="off" id="btnOff">⏹ Matikan</button>
+    </div>
+    <small>Menekan tombol ini otomatis memindahkan ke mode Manual.</small>
+  </section>
+
+  <section class="card">
+    <h2>Jadwal siram — <span id="jumlah">0</span>× per hari</h2>
+    <div class="row" id="list" style="margin-bottom:12px"></div>
+    <div class="row">
+      <div class="f"><label>Tambah jam siram</label><input type="time" id="jam"></div>
+      <button id="tambah" style="align-self:flex-end">+ Tambah</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div class="f"><label>Durasi tiap siram (detik)</label><input type="number" id="durasi" min="1" max="3600"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Batas mode sensor</h2>
+    <div class="row">
+      <div class="f"><label>Pompa ON jika lembap &lt; (%)</label><input type="number" id="bOn" min="0" max="100"></div>
+      <div class="f"><label>Pompa OFF jika lembap ≥ (%)</label><input type="number" id="bOff" min="0" max="100"></div>
+    </div>
+  </section>
+
+  <button class="mode active" id="simpan" style="padding:14px">💾 Simpan pengaturan</button>
+  <small id="msg" style="text-align:center"></small>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// ====== ISI DENGAN CONFIG FIREBASE ANDA (Project settings > Your apps > Web app) ======
+const firebaseConfig = {
+  apiKey: "ISI_API_KEY",
+  authDomain: "ISI_PROJECT.firebaseapp.com",
+  databaseURL: "https://ISI_PROJECT-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "ISI_PROJECT",
+  appId: "ISI_APP_ID"
+};
+// ======================================================================================
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const kRef = db.ref('kontrol'), sRef = db.ref('status');
+const $ = id => document.getElementById(id);
+const NAMA = {sensor:'Sensor', jadwal:'Jadwal', manual:'Manual'};
+let draft = [], dirty = false, lastTs = 0, mulai = false;
+
+function render(){
+  $('jumlah').textContent = draft.length;
+  $('list').innerHTML = draft.length ? '' : '<small>Belum ada jadwal.</small>';
+  draft.forEach((j,i)=>{
+    const c = document.createElement('span'); c.className='chip'; c.textContent = j;
+    const b = document.createElement('button'); b.textContent='✕';
+    b.onclick = ()=>{draft.splice(i,1); dirty=true; render();};
+    c.appendChild(b); $('list').appendChild(c);
+  });
+}
+
+kRef.on('value', s=>{
+  const k = s.val();
+  if(!k){ kRef.set({mode:'sensor',manual:false,durasi:30,jadwal:'06:00,17:00',batasOn:40,batasOff:60}); return; }
+  document.querySelectorAll('button.mode[data-m]').forEach(b=>b.classList.toggle('active', b.dataset.m===k.mode));
+  if(!dirty || !mulai){
+    draft = (k.jadwal||'').split(',').filter(Boolean).sort();
+    $('durasi').value = k.durasi ?? 30; $('bOn').value = k.batasOn ?? 40; $('bOff').value = k.batasOff ?? 60;
+    render(); mulai = true;
+  }
+});
+
+sRef.on('value', s=>{
+  const v = s.val(); if(!v) return;
+  lastTs = v.ts || 0;
+  $('lembap').textContent = v.lembap + '%'; $('barFill').style.width = v.lembap + '%';
+  $('pompa').textContent = v.pompa ? 'ON' : 'OFF';
+  $('modeNow').textContent = NAMA[v.mode] || v.mode;
+  $('info').textContent = `ADC ${v.adc} · WiFi ${v.rssi} dBm`;
+});
+setInterval(()=>{
+  const ok = lastTs && (Date.now()/1000 - lastTs) < 30;
+  $('dot').classList.toggle('ok', ok); $('online').textContent = ok ? 'Perangkat online' : 'Offline';
+}, 2000);
+
+document.querySelectorAll('button.mode[data-m]').forEach(b=> b.onclick = ()=> kRef.update({mode:b.dataset.m}));
+$('btnOn').onclick  = ()=> kRef.update({mode:'manual', manual:true});
+$('btnOff').onclick = ()=> kRef.update({mode:'manual', manual:false});
+$('tambah').onclick = ()=>{
+  const j = $('jam').value; if(!j) return;
+  if(!draft.includes(j)) draft.push(j); draft.sort(); dirty = true; $('jam').value=''; render();
+};
+$('simpan').onclick = ()=>{
+  const clamp = (v,a,b)=> Math.min(b, Math.max(a, parseInt(v)||0));
+  kRef.update({
+    jadwal: draft.join(','), durasi: clamp($('durasi').value,1,3600),
+    batasOn: clamp($('bOn').value,0,100), batasOff: clamp($('bOff').value,0,100)
+  }).then(()=>{ dirty=false; $('msg').textContent='Tersimpan ✓'; setTimeout(()=>$('msg').textContent='',2500); })
+    .catch(e=>$('msg').textContent='Gagal: '+e.message);
+};
+</script>
+</body>
+</html>
