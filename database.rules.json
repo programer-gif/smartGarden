@@ -2,7 +2,7 @@
   "rules": {
     ".read": false,
     ".write": false,
-    "kontrol": { ".read": true, ".write": true },
-    "status":  { ".read": true, ".write": true }
+    "kontrol": { ".read": "auth != null", ".write": "auth != null" },
+    "status":  { ".read": "auth != null", ".write": "auth != null" }
   }
 }
