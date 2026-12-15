@@ -17,7 +17,7 @@ h1{font-size:1.3rem;margin:4px 0}h2{font-size:1rem;margin:0 0 10px}
 button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:10px 14px;border-radius:10px;cursor:pointer}
 button.on{background:var(--ac);color:#fff;border-color:var(--ac)}button.off{background:var(--bad);color:#fff;border-color:var(--bad)}
 button.mode.active{background:var(--ac);color:#fff;border-color:var(--ac)}
-input{font:inherit;padding:9px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);width:100%}
+select,input{font:inherit;padding:9px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);width:100%}
 .chip{display:inline-flex;gap:8px;align-items:center;background:var(--bg);border:1px solid var(--bd);border-radius:20px;padding:6px 12px}
 .chip button{padding:0 6px;border:0;background:none;color:var(--bad)}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--bad);display:inline-block}.dot.ok{background:var(--ac)}
@@ -76,9 +76,10 @@ small{color:var(--mut)}
     <h2>Jadwal siram — <span id="jumlah">0</span>× per hari</h2>
     <div class="row" id="list" style="margin-bottom:12px"></div>
     <div class="row">
-      <div class="f"><label>Tambah jam siram</label><input type="time" id="jam"></div>
+      <div class="f"><label>Tambah jam siram (jam : menit, WIB)</label><div class="row" style="flex-wrap:nowrap"><select id="hh"></select><b>:</b><select id="mm"></select></div></div>
       <button id="tambah" style="align-self:flex-end">+ Tambah</button>
     </div>
+    <small id="addMsg"></small>
     <div class="row" style="margin-top:12px">
       <div class="f"><label>Durasi tiap siram (detik)</label><input type="number" id="durasi" min="1" max="3600"></div>
     </div>
@@ -158,16 +159,22 @@ setInterval(()=>{
 document.querySelectorAll('button.mode[data-m]').forEach(b=> b.onclick = ()=> kRef.update({mode:b.dataset.m}));
 $('btnOn').onclick  = ()=> kRef.update({mode:'manual', manual:true});
 $('btnOff').onclick = ()=> kRef.update({mode:'manual', manual:false});
+const pad = n => String(n).padStart(2,'0');
+for(let i=0;i<24;i++) $('hh').add(new Option(pad(i),pad(i)));
+for(let i=0;i<60;i++) $('mm').add(new Option(pad(i),pad(i)));
+$('hh').value='06'; $('mm').value='00';
 $('tambah').onclick = ()=>{
-  const j = $('jam').value; if(!j) return;
-  if(!draft.includes(j)) draft.push(j); draft.sort(); dirty = true; $('jam').value=''; render();
+  const j = $('hh').value + ':' + $('mm').value;
+  if(draft.includes(j)){ $('addMsg').textContent = 'Jam ' + j + ' sudah ada.'; return; }
+  draft.push(j); draft.sort(); dirty = true; render();
+  $('addMsg').textContent = 'Jam ' + j + ' ditambahkan. Tekan "Simpan pengaturan" di bawah agar tersimpan.';
 };
 $('simpan').onclick = ()=>{
   const clamp = (v,a,b)=> Math.min(b, Math.max(a, parseInt(v)||0));
   kRef.update({
     jadwal: draft.join(','), durasi: clamp($('durasi').value,1,3600),
     batasOn: clamp($('bOn').value,0,100), batasOff: clamp($('bOff').value,0,100)
-  }).then(()=>{ dirty=false; $('msg').textContent='Tersimpan ✓'; setTimeout(()=>$('msg').textContent='',2500); })
+  }).then(()=>{ dirty=false; $('msg').textContent='Tersimpan ✓'; $('addMsg').textContent=''; setTimeout(()=>$('msg').textContent='',2500); })
     .catch(e=>$('msg').textContent='Gagal: '+e.message);
 };
 
